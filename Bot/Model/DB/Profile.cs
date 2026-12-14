@@ -5,4 +5,8 @@ public class ProfileResult
     public string EquippedTitle { get; set; } = "[뉴비]";
 
     public DateOnly? LastCheckIn { get; set; }
+
+    public DateTime JoinedAt { get; set; }
+
+    public long TotalCheckIns { get; set; }
 }

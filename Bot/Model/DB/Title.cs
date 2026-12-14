@@ -7,6 +7,8 @@ public class TitleInfo
 
     public int Price { get; set; }
 
+    public bool IsOwned { get; set; }
+
     public string? ConditionType { get; set; }
     public int? ConditionValue { get; set; }
 }

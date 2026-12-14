@@ -11,6 +11,48 @@ public partial class DatabaseService
                 CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
+            CREATE TABLE IF NOT EXISTS VoiceSynthesisEngines (
+                EngineId INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                Name VARCHAR(100) NOT NULL UNIQUE,
+                Description VARCHAR(500) NOT NULL DEFAULT '',
+                Price INT UNSIGNED NOT NULL DEFAULT 0,
+                IsActive BOOLEAN NOT NULL DEFAULT TRUE,
+                CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UpdatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    ON UPDATE CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS UserVoiceSynthesisEngines (
+                UserId BIGINT UNSIGNED NOT NULL,
+                EngineId INT UNSIGNED NOT NULL,
+                AcquiredAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PricePaid INT UNSIGNED NOT NULL DEFAULT 0,
+
+                PRIMARY KEY (UserId, EngineId),
+
+                CONSTRAINT FK_UserVoiceEngines_Users
+                    FOREIGN KEY (UserId)
+                    REFERENCES Users(UserId)
+                    ON DELETE CASCADE,
+
+                CONSTRAINT FK_UserVoiceEngines_Engines
+                    FOREIGN KEY (EngineId)
+                    REFERENCES VoiceSynthesisEngines(EngineId)
+                    ON DELETE CASCADE,
+
+                INDEX IDX_UserVoiceEngines_Engine (EngineId)
+            );
+
+            CREATE TABLE IF NOT EXISTS UserVoiceSynthesisEnginePreferences (
+                UserId BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+                PrimaryEngineId INT UNSIGNED NOT NULL,
+
+                CONSTRAINT FK_UserVoiceEnginePreferences_Ownership
+                    FOREIGN KEY (UserId, PrimaryEngineId)
+                    REFERENCES UserVoiceSynthesisEngines(UserId, EngineId)
+                    ON DELETE CASCADE
+            );
+
             CREATE TABLE IF NOT EXISTS Attendances (
                 Id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                 UserId BIGINT UNSIGNED NOT NULL,
@@ -203,5 +245,39 @@ public partial class DatabaseService
 
         using var command = new MySqlCommand(SQL, connection);
         command.ExecuteNonQuery();
+
+        SeedVoiceSynthesisEngines(connection);
+    }
+
+    private static void SeedVoiceSynthesisEngines(MySqlConnection connection)
+    {
+        const string seedSql = """
+            INSERT IGNORE INTO VoiceSynthesisEngines (Name, Description, Price)
+            VALUES
+                ('MEIKO', '', 1400),
+                ('카사네 테토', '', 1400),
+                ('아다치 레이', '', 1400),
+                ('SeeU', '', 1400),
+                ('아키타 네루', '', 1400),
+                ('카가미네 린 & 카가미네 렌', '', 1400),
+                ('즌다몬', '', 1400),
+                ('GUMI', '', 1400),
+                ('하츠네 미쿠', '', 1400),
+                ('오토마치 우나', '', 1400),
+                ('유키', '', 1400),
+                ('카후', '', 1400),
+                ('우이', '', 1400),
+                ('유카', '', 1400),
+                ('RUKA', '', 1400),
+                ('UNI', '', 1400);
+            """;
+
+        using (var seedCommand = new MySqlCommand(seedSql, connection))
+            seedCommand.ExecuteNonQuery();
+
+        using var priceCommand = new MySqlCommand(
+            "UPDATE VoiceSynthesisEngines SET Price = 1400;",
+            connection);
+        priceCommand.ExecuteNonQuery();
     }
 }

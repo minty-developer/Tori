@@ -1,11 +1,11 @@
-using Discord.Interactions;
+﻿using Discord.Interactions;
 
 public class SongCommands (ILogger<SongCommands> logger, Util util) : InteractionModuleBase<SocketInteractionContext>
 {
     private readonly ILogger<SongCommands> _logger = logger;
     private readonly Util _util = util;
 
-    [SlashCommand("테토리스", "테테테테토테토~")]
+    [SlashCommand("테토리스", "테토리스 가사 페이지를 확인합니다.")]
     public async Task TetoRisToriCommand()
     {
         try
@@ -14,11 +14,11 @@ public class SongCommands (ILogger<SongCommands> logger, Util util) : Interactio
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync("테토리스", ex, "토리가 아직 말을 못 들었습니다!\n*인터넷 연결이 끊겼거나 디스코드 서버에 문제가 있습니다!*\n*점검:*\n- 인터넷 연결\n- 관리자 DM", _logger);
+            await _util.RespondErrorAsync(Context, "테토리스", ex, "토리가 아직 말을 못 들었습니다!\n*인터넷 연결이 끊겼거나 디스코드 서버에 문제가 있습니다!*\n*점검:*\n- 인터넷 연결\n- 관리자 DM", _logger);
         }
     }
 
-    [SlashCommand("메스머라이저", "미쿠쨩~ ㅠㅠㅠ")]
+    [SlashCommand("메스머라이저", "메스머라이저 가사 페이지를 확인합니다.")]
     public async Task Mezumaraiza()
     {
         try
@@ -27,7 +27,7 @@ public class SongCommands (ILogger<SongCommands> logger, Util util) : Interactio
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync("메스머라이저", ex, "토리가 아직 말을 못 들었습니다!\n*인터넷 연결이 끊겼거나 디스코드 서버에 문제가 있습니다!*\n*점검:*\n- 인터넷 연결\n- 관리자 DM", _logger);
+            await _util.RespondErrorAsync(Context, "메스머라이저", ex, "토리가 아직 말을 못 들었습니다!\n*인터넷 연결이 끊겼거나 디스코드 서버에 문제가 있습니다!*\n*점검:*\n- 인터넷 연결\n- 관리자 DM", _logger);
         }
     }
 }

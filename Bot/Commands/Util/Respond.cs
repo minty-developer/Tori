@@ -1,18 +1,26 @@
-using Discord.Interactions;
+using Discord;
 
-public class Util : InteractionModuleBase<SocketInteractionContext>
+public sealed class Util
 {
-    /// <summary>
-    /// 이미 응답했으면 FollowupAsync, 아직이면 RespondAsync로 안전하게 에러 메시지를 보내는 Helper 메서드
-    /// </summary>
-    public async Task RespondErrorAsync<T>(string commandName, Exception ex, string userMessage, ILogger<T> _logger)
+    public async Task RespondErrorAsync<T>(
+        IInteractionContext context,
+        string commandName,
+        Exception exception,
+        string userMessage,
+        ILogger<T> logger)
     {
-        Console.WriteLine($"[{commandName} Error] {ex.Message}");
-        _logger.LogError(ex, "[{CommandName}] 명령어 처리 중 오류 발생", commandName);
+        logger.LogError(exception, "[{CommandName}] 명령어 처리 중 오류 발생", commandName);
 
-        if (Context.Interaction.HasResponded)
-            await FollowupAsync(userMessage, ephemeral: true);
+        var embed = new EmbedBuilder()
+            .WithTitle("요청을 완료하지 못했어요")
+            .WithDescription(userMessage)
+            .WithColor(Color.Red)
+            .WithFooter("입력값과 권한을 확인한 뒤 다시 시도해 주세요. 문제가 계속되면 관리자에게 알려 주세요.")
+            .Build();
+
+        if (context.Interaction.HasResponded)
+            await context.Interaction.FollowupAsync(embed: embed, ephemeral: true);
         else
-            await RespondAsync(userMessage, ephemeral: true);
+            await context.Interaction.RespondAsync(embed: embed, ephemeral: true);
     }
 }

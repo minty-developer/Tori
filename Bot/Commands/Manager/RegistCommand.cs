@@ -68,7 +68,8 @@ public partial class RegistCommands(
         }
         catch (Exception ex)
         {
-            await FollowupAsync($"❌ 등록 중 오류가 발생했습니다: `{ex.Message}`", ephemeral: true);
+            _logger.LogError(ex, "Discord 명령어 정리 작업에 실패했습니다.");
+            await RespondCommandManagementErrorAsync("명령어 정리");
         }
     }
 
@@ -114,13 +115,11 @@ public partial class RegistCommands(
                         .RegisterCommandsToGuildAsync(Context.Guild.Id);
                     break;
                 case "all_regist":
-                    await _interactionService.RestClient
-                        .DeleteAllGlobalCommandsAsync();
+                    await _interactionService.RegisterCommandsGloballyAsync();
 
                     if (Context.Guild is not null)
                     {
-                        await _interactionService
-                            .RegisterCommandsToGuildAsync(Context.Guild.Id);
+                        await _interactionService.RegisterCommandsToGuildAsync(Context.Guild.Id);
                     }
                     break;
             }
@@ -129,7 +128,17 @@ public partial class RegistCommands(
         }
         catch (Exception ex)
         {
-            await FollowupAsync($"❌ 등록 중 오류가 발생했습니다: `{ex.Message}`", ephemeral: true);
+            _logger.LogError(ex, "Discord 명령어 등록 작업에 실패했습니다.");
+            await RespondCommandManagementErrorAsync("명령어 등록");
         }
+    }
+
+    private async Task RespondCommandManagementErrorAsync(string action)
+    {
+        string message = $"{action}을 완료하지 못했어요. 관리자 권한과 Discord 연결 상태를 확인한 뒤 다시 시도해 주세요.";
+        if (Context.Interaction.HasResponded)
+            await FollowupAsync(message, ephemeral: true);
+        else
+            await RespondAsync(message, ephemeral: true);
     }
 }

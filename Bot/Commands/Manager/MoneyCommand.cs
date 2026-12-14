@@ -1,4 +1,4 @@
-using Discord;
+﻿using Discord;
 using Discord.Interactions;
 
 [Group("돈", "서버 재화를 관리합니다.")]
@@ -12,10 +12,10 @@ public partial class MoneyCommands(
     private readonly ILogger<MoneyCommands> _logger = logger;
     private readonly Util _util = util;
 
-    [SlashCommand("지급", "유저의 재화를 지급합니다.")]
+    [SlashCommand("지급", "대상 사용자에게 포인트를 지급합니다.")]
     public async Task AddMoneyAsync(
-        [Summary(description: "대상 유저")] IUser targetUser,
-        [Summary(description: "돈")] long amount
+        [Summary(name: "사용자", description: "포인트를 받을 사용자")] IUser targetUser,
+        [Summary(name: "포인트", description: "지급할 포인트 수 (1 이상)")] long amount
     )
     {
         try
@@ -32,25 +32,26 @@ public partial class MoneyCommands(
                 return;
             }
 
-            if (amount < 0)
+            if (amount <= 0 || amount > int.MaxValue)
             {
-                await RespondAsync("액수는 0보다 커야 해!", ephemeral: true);
+                await RespondAsync("포인트는 1 이상 2,147,483,647 이하로 입력해 주세요.", ephemeral: true);
                 return;
             }
             await _repo.AddPointsAsync(targetUser.Id, (int)amount);
-            await RespondAsync($"💰 **{targetUser.Username}**의 포인트를 지급했어!", ephemeral: true);
+            int balance = await _repo.GetPointsAsync(targetUser.Id);
+            await RespondAsync($"✅ **{targetUser.Username}**님에게 {amount:N0} P를 지급했어요. 현재 잔액: **{balance:N0} P**", ephemeral: true);
             _logger.LogInformation("{Admin}님이 {Target}님의 포인트를 지급했습니다.", Context.User.Username, targetUser.Username);
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync("돈관리", ex, "유저의 돈을 관리하는 과정에서 에러가 발생했습니다.", _logger);
+            await _util.RespondErrorAsync(Context, "돈관리", ex, "유저의 돈을 관리하는 과정에서 에러가 발생했습니다.", _logger);
         }
     }
 
-    [SlashCommand("차감", "유저의 재화를 차감합니다.")]
+    [SlashCommand("차감", "대상 사용자의 포인트를 차감합니다.")]
     public async Task RemoveMoneyAsync(
-        [Summary(description: "대상 유저")] IUser targetUser,
-        [Summary(description: "돈")] long amount
+        [Summary(name: "사용자", description: "포인트를 차감할 사용자")] IUser targetUser,
+        [Summary(name: "포인트", description: "차감할 포인트 수 (1 이상)")] long amount
     )
     {
         try
@@ -67,25 +68,26 @@ public partial class MoneyCommands(
                 return;
             }
 
-            if (amount < 0)
+            if (amount <= 0 || amount > int.MaxValue)
             {
-                await RespondAsync("액수는 0보다 커야 해!", ephemeral: true);
+                await RespondAsync("포인트는 1 이상 2,147,483,647 이하로 입력해 주세요.", ephemeral: true);
                 return;
             }
             await _repo.RemovePointsAsync(targetUser.Id, (int)amount);
-            await RespondAsync($"💸 **{targetUser.Username}**의 포인트를 차감했어!", ephemeral: true);
-            _logger.LogInformation("{Admin}님이 {Target}님의 포인트를 지급했습니다.", Context.User.Username, targetUser.Username);
+            int balance = await _repo.GetPointsAsync(targetUser.Id);
+            await RespondAsync($"✅ **{targetUser.Username}**님에게서 {amount:N0} P를 차감했어요. 현재 잔액: **{balance:N0} P**", ephemeral: true);
+            _logger.LogInformation("{Admin}님이 {Target}님의 포인트를 차감했습니다.", Context.User.Username, targetUser.Username);
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync("돈관리", ex, "유저의 돈을 관리하는 과정에서 에러가 발생했습니다.", _logger);
+            await _util.RespondErrorAsync(Context, "돈관리", ex, "유저의 돈을 관리하는 과정에서 에러가 발생했습니다.", _logger);
         }
     }
 
-    [SlashCommand("설정", "유저의 재화를 설정합니다.")]
+    [SlashCommand("설정", "대상 사용자의 포인트 잔액을 설정합니다.")]
     public async Task SetMoneyAsync(
-        [Summary(description: "대상 유저")] IUser targetUser,
-        [Summary(description: "돈")] long amount
+        [Summary(name: "사용자", description: "잔액을 설정할 사용자")] IUser targetUser,
+        [Summary(name: "포인트", description: "설정할 포인트 잔액 (0 이상)")] long amount
     )
     {
         try
@@ -99,16 +101,22 @@ public partial class MoneyCommands(
             if (!user.GuildPermissions.Administrator)
             {
                 await RespondAsync("관리자만 사용할 수 있는 명령어야!", ephemeral: true);
+                return;
+            }
+
+            if (amount < 0 || amount > int.MaxValue)
+            {
+                await RespondAsync("포인트는 0 이상 2,147,483,647 이하로 입력해 주세요.", ephemeral: true);
                 return;
             }
 
             await _repo.SetPointsAsync(targetUser.Id, (int) amount);
-            await RespondAsync($"⚙️ **{targetUser.Username}**의 포인트를 설정했어!", ephemeral: true);
-            _logger.LogInformation("{Admin}님이 {Target}님의 포인트를 지급했습니다.", Context.User.Username, targetUser.Username);
+            await RespondAsync($"✅ **{targetUser.Username}**님의 포인트 잔액을 **{amount:N0} P**로 설정했어요.", ephemeral: true);
+            _logger.LogInformation("{Admin}님이 {Target}님의 포인트 잔액을 설정했습니다.", Context.User.Username, targetUser.Username);
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync("돈관리", ex, "유저의 돈을 관리하는 과정에서 에러가 발생했습니다.", _logger);
+            await _util.RespondErrorAsync(Context, "돈관리", ex, "유저의 돈을 관리하는 과정에서 에러가 발생했습니다.", _logger);
         }
     }
 }

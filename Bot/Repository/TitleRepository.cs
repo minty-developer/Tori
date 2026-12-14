@@ -41,20 +41,18 @@ public class TitleRepository(DatabaseService databaseService)
     }
 
     // 상점 칭호 조회
-    public async Task<List<TitleInfo>> GetShopTitlesAsync()
+    public async Task<List<TitleInfo>> GetShopTitlesAsync(ulong userId)
     {
         const string query = """
-            SELECT
-                TitleId,
-                Code,
-                Name,
-                Description,
-                Price,
-                ConditionType,
-                ConditionValue
-            FROM Titles
-            WHERE Price > 0
-            ORDER BY Price ASC;
+            SELECT t.TitleId, t.Code, t.Name, t.Description, t.Price,
+                   t.ConditionType, t.ConditionValue,
+                   EXISTS (
+                       SELECT 1 FROM UserTitles ut
+                       WHERE ut.UserId = @UserId AND ut.TitleId = t.TitleId
+                   ) AS IsOwned
+            FROM Titles t
+            WHERE t.Price > 0
+            ORDER BY t.Price ASC, t.Name ASC;
             """;
 
         return await _db.QueryAsync(
@@ -68,13 +66,15 @@ public class TitleRepository(DatabaseService databaseService)
                     ? string.Empty
                     : reader.GetString("Description"),
                 Price = reader.GetInt32("Price"),
+                IsOwned = reader.GetBoolean("IsOwned"),
                 ConditionType = reader.IsDBNull(reader.GetOrdinal("ConditionType"))
                     ? null
                     : reader.GetString("ConditionType"),
                 ConditionValue = reader.IsDBNull(reader.GetOrdinal("ConditionValue"))
                     ? null
                     : reader.GetInt32("ConditionValue")
-            });
+            },
+            [DatabaseService.CreateParameter("@UserId", userId)]);
     }
 
     // 특정 칭호 조회

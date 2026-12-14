@@ -39,10 +39,14 @@ public class VoteCommands(
     }
 
     // 투표 생성
-    [SlashCommand("생성", "새로운 투표를 생성합니다.")]
+    [SlashCommand("생성", "주제와 선택지를 입력해 투표 초안을 만듭니다.")]
     public async Task CreatePollAsync(
-        [Summary(description: "투표 주제")] string title,
-        [Summary(description: "선택지 ($$로 구분)")] string options,
+        [Summary(name: "주제", description: "투표에서 물어볼 내용")] string title,
+        [Summary(name: "선택지_1", description: "첫 번째 선택지")] string option1,
+        [Summary(name: "선택지_2", description: "두 번째 선택지")] string option2,
+        [Summary(name: "선택지_3", description: "선택 사항")] string? option3 = null,
+        [Summary(name: "선택지_4", description: "선택 사항")] string? option4 = null,
+        [Summary(name: "선택지_5", description: "선택 사항")] string? option5 = null,
         [Summary(description: "익명 투표 여부")] bool isAnonymous = true,
         [Summary(description: "재투표 허용 여부")] bool allowRevote = false)
     {
@@ -51,8 +55,9 @@ public class VoteCommands(
             if (!await CheckAdminPermissionAsync())
                 return;
 
-            var optionList = options
-                .Split("$$", StringSplitOptions.TrimEntries)
+            var optionList = new[] { option1, option2, option3, option4, option5 }
+                .Where(option => !string.IsNullOrWhiteSpace(option))
+                .Select(option => option!.Trim())
                 .ToList();
 
             // 입력값 검증
@@ -68,7 +73,7 @@ public class VoteCommands(
             if (optionList.Count < 2 || optionList.Count > 5)
             {
                 await RespondAsync(
-                    "선택지는 최소 2개, 최대 5개까지 입력할 수 있어!",
+                    "선택지는 두 개 이상 입력해 주세요. 세 번째부터는 필요한 만큼만 채우면 돼요.",
                     ephemeral: true);
 
                 return;
@@ -103,13 +108,11 @@ public class VoteCommands(
                 allowRevote);
 
             await FollowupAsync(
-                $"✅ 투표 초안이 생성됐어!\n" +
-                $"> 투표 번호: **#{pollId:D4}**\n" +
-                $"> 주제: **{title}**\n" +
+                $"✅ **{title}** 투표 초안을 만들었어요.\n" +
                 $"> 선택지 수: **{optionList.Count}개**\n" +
                 $"> 익명 여부: **{(isAnonymous ? "익명" : "공개")}**\n" +
                 $"> 재투표: **{(allowRevote ? "허용" : "불가")}**\n\n" +
-                $"`/투표 수정` 또는 `/투표 시작`으로 관리할 수 있어.",
+                $"이름으로 검색해 `/투표 수정` 또는 `/투표 시작`을 실행할 수 있어요.",
                 ephemeral: true);
 
             _logger.LogInformation(
@@ -123,7 +126,7 @@ public class VoteCommands(
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync(
+            await _util.RespondErrorAsync(Context,
                 "투표",
                 ex,
                 "투표를 생성하는 과정에서 오류가 발생했습니다.",
@@ -132,28 +135,36 @@ public class VoteCommands(
     }
 
     // 투표 초안 수정
-    [SlashCommand("수정", "생성한 투표 초안을 수정합니다.")]
+    [SlashCommand("수정", "주제를 검색해 초안을 고르고 선택지를 수정합니다.")]
     public async Task UpdatePollAsync(
-        [Summary(description: "투표 번호")] long pollId,
-        [Summary(description: "수정할 투표 주제")] string title,
-        [Summary(description: "수정할 선택지 ($$로 구분)")] string options)
+        [Summary(name: "투표", description: "주제로 초안을 검색해 선택하세요")]
+        [Autocomplete(typeof(PollAutocompleteHandler))]
+        string pollSelection,
+        [Summary(name: "주제", description: "수정할 투표 주제")] string title,
+        [Summary(name: "선택지_1", description: "첫 번째 선택지")] string option1,
+        [Summary(name: "선택지_2", description: "두 번째 선택지")] string option2,
+        [Summary(name: "선택지_3", description: "선택 사항")] string? option3 = null,
+        [Summary(name: "선택지_4", description: "선택 사항")] string? option4 = null,
+        [Summary(name: "선택지_5", description: "선택 사항")] string? option5 = null)
     {
         try
         {
             if (!await CheckAdminPermissionAsync())
                 return;
 
-            if (pollId <= 0)
+            if (!ulong.TryParse(pollSelection, out ulong pollId) || pollId == 0)
             {
                 await RespondAsync(
-                    "올바른 투표 번호를 입력해 줘!",
+                    "투표 주제를 자동완성 목록에서 선택해 주세요.",
                     ephemeral: true);
 
                 return;
             }
 
-            var optionList = options
-                .Split("$$", StringSplitOptions.TrimEntries);
+            var optionList = new[] { option1, option2, option3, option4, option5 }
+                .Where(option => !string.IsNullOrWhiteSpace(option))
+                .Select(option => option!.Trim())
+                .ToArray();
 
             // 입력값 검증
             if (string.IsNullOrWhiteSpace(title))
@@ -165,19 +176,10 @@ public class VoteCommands(
                 return;
             }
 
-            if (optionList.Length < 2 || optionList.Length > 5)
+            if (optionList.Length < 2)
             {
                 await RespondAsync(
-                    "선택지는 최소 2개, 최대 5개까지 입력할 수 있어!",
-                    ephemeral: true);
-
-                return;
-            }
-
-            if (optionList.Any(string.IsNullOrWhiteSpace))
-            {
-                await RespondAsync(
-                    "빈 선택지는 사용할 수 없어!",
+                    "선택지는 두 개 이상 입력해 주세요. 나머지 입력란은 비워 둬도 돼요.",
                     ephemeral: true);
 
                 return;
@@ -209,9 +211,7 @@ public class VoteCommands(
             }
 
             await FollowupAsync(
-                $"✅ 투표 초안을 수정했어!\n" +
-                $"> 투표 번호: **#{pollId:D4}**\n" +
-                $"> 주제: **{title}**\n" +
+                $"✅ **{title}** 투표 초안을 수정했어요.\n" +
                 $"> 선택지 수: **{optionList.Length}개**",
                 ephemeral: true);
 
@@ -222,7 +222,7 @@ public class VoteCommands(
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync(
+            await _util.RespondErrorAsync(Context,
                 "투표",
                 ex,
                 "투표를 수정하는 과정에서 오류가 발생했습니다.",
@@ -231,19 +231,21 @@ public class VoteCommands(
     }
 
     // 투표 시작
-    [SlashCommand("시작", "투표를 시작합니다.")]
+    [SlashCommand("시작", "주제로 투표를 찾아 공개하고 시작합니다.")]
     public async Task StartPollAsync(
-        [Summary(description: "시작할 투표 번호")] long pollId)
+        [Summary(name: "투표", description: "주제로 초안을 검색해 선택하세요")]
+        [Autocomplete(typeof(PollAutocompleteHandler))]
+        string pollSelection)
     {
         try
         {
             if (!await CheckAdminPermissionAsync())
                 return;
 
-            if (pollId <= 0)
+            if (!ulong.TryParse(pollSelection, out ulong pollId) || pollId == 0)
             {
                 await RespondAsync(
-                    "올바른 투표 번호를 입력해 줘!",
+                    "투표 주제를 자동완성 목록에서 선택해 주세요.",
                     ephemeral: true);
 
                 return;
@@ -298,7 +300,7 @@ public class VoteCommands(
 
             // 4. 결과 응답
             await FollowupAsync(
-                $"📊 **#{pollId:D4}** 투표가 시작됐어!",
+                $"📊 **{poll.Title}** 투표를 시작했어요.",
                 ephemeral: true);
 
             _logger.LogInformation(
@@ -308,7 +310,7 @@ public class VoteCommands(
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync(
+            await _util.RespondErrorAsync(Context,
                 "투표",
                 ex,
                 "투표를 시작하는 과정에서 오류가 발생했습니다.",
@@ -317,19 +319,21 @@ public class VoteCommands(
     }
 
     // 투표 일시정지
-    [SlashCommand("일시정지", "진행 중인 투표를 일시정지합니다.")]
+    [SlashCommand("일시정지", "주제로 투표를 찾아 일시정지합니다.")]
     public async Task PausePollAsync(
-        [Summary(description: "투표 번호")] long pollId)
+        [Summary(name: "투표", description: "주제로 진행 중인 투표를 검색하세요")]
+        [Autocomplete(typeof(PollAutocompleteHandler))]
+        string pollSelection)
     {
         try
         {
             if (!await CheckAdminPermissionAsync())
                 return;
 
-            if (pollId <= 0)
+            if (!ulong.TryParse(pollSelection, out ulong pollId) || pollId == 0)
             {
                 await RespondAsync(
-                    "올바른 투표 번호를 입력해 줘!",
+                    "투표 주제를 자동완성 목록에서 선택해 주세요.",
                     ephemeral: true);
 
                 return;
@@ -376,12 +380,12 @@ public class VoteCommands(
                 (ulong)pollId);
 
             await FollowupAsync(
-                $"⏸️ **#{pollId:D4}** 투표를 일시정지했어!",
+                $"⏸️ **{poll.Title}** 투표를 일시정지했어요.",
                 ephemeral: true);
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync(
+            await _util.RespondErrorAsync(Context,
                 "투표",
                 ex,
                 "투표를 일시정지하는 과정에서 오류가 발생했습니다.",
@@ -390,19 +394,21 @@ public class VoteCommands(
     }
 
     // 투표 재개
-    [SlashCommand("재개", "일시정지된 투표를 다시 시작합니다.")]
+    [SlashCommand("재개", "주제로 투표를 찾아 다시 시작합니다.")]
     public async Task ResumePollAsync(
-        [Summary(description: "투표 번호")] long pollId)
+        [Summary(name: "투표", description: "주제로 일시 정지된 투표를 검색하세요")]
+        [Autocomplete(typeof(PollAutocompleteHandler))]
+        string pollSelection)
     {
         try
         {
             if (!await CheckAdminPermissionAsync())
                 return;
 
-            if (pollId <= 0)
+            if (!ulong.TryParse(pollSelection, out ulong pollId) || pollId == 0)
             {
                 await RespondAsync(
-                    "올바른 투표 번호를 입력해 줘!",
+                    "투표 주제를 자동완성 목록에서 선택해 주세요.",
                     ephemeral: true);
 
                 return;
@@ -449,12 +455,12 @@ public class VoteCommands(
                 (ulong)pollId);
 
             await FollowupAsync(
-                $"▶️ **#{pollId:D4}** 투표를 재개했어!",
+                $"▶️ **{poll.Title}** 투표를 재개했어요.",
                 ephemeral: true);
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync(
+            await _util.RespondErrorAsync(Context,
                 "투표",
                 ex,
                 "투표를 재개하는 과정에서 오류가 발생했습니다.",
@@ -463,19 +469,21 @@ public class VoteCommands(
     }
 
     // 투표 종료
-    [SlashCommand("종료", "진행 중이거나 일시정지된 투표를 종료합니다.")]
+    [SlashCommand("종료", "주제로 투표를 찾아 종료하고 결과를 표시합니다.")]
     public async Task EndPollAsync(
-        [Summary(description: "투표 번호")] long pollId)
+        [Summary(name: "투표", description: "주제로 진행 중인 투표를 검색하세요")]
+        [Autocomplete(typeof(PollAutocompleteHandler))]
+        string pollSelection)
     {
         try
         {
             if (!await CheckAdminPermissionAsync())
                 return;
 
-            if (pollId <= 0)
+            if (!ulong.TryParse(pollSelection, out ulong pollId) || pollId == 0)
             {
                 await RespondAsync(
-                    "올바른 투표 번호를 입력해 줘!",
+                    "투표 주제를 자동완성 목록에서 선택해 주세요.",
                     ephemeral: true);
 
                 return;
@@ -523,7 +531,7 @@ public class VoteCommands(
                 (ulong)pollId);
 
             await FollowupAsync(
-                $"🏁 **#{pollId:D4}** 투표가 종료됐어!",
+                $"🏁 **{poll.Title}** 투표를 종료했어요.",
                 ephemeral: true);
 
             _logger.LogInformation(
@@ -533,7 +541,7 @@ public class VoteCommands(
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync(
+            await _util.RespondErrorAsync(Context,
                 "투표",
                 ex,
                 "투표를 종료하는 과정에서 오류가 발생했습니다.",

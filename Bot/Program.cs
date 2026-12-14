@@ -40,6 +40,8 @@ builder.Services.AddSingleton<UserRepository>();
 builder.Services.AddSingleton<InformationRepository>();
 builder.Services.AddSingleton<TitleRepository>();
 builder.Services.AddSingleton<MoneyRepository>();
+builder.Services.AddSingleton<VoiceSynthesisEngineRepository>();
+builder.Services.AddSingleton<UserVoiceSynthesisEngineRepository>();
 builder.Services.AddSingleton<VoteRepository>();
 
 // 일본어 메시지 자동 번역 서비스. DiscordBotService 생성자에서 함께 주입받아
@@ -53,7 +55,9 @@ builder.Services.AddHostedService<BirthdayBackgroundService>();
 builder.Services.AddSingleton<PollMessageService>();
 
 builder.Services.AddSingleton(provider =>
-    new InteractionService(provider.GetRequiredService<DiscordSocketClient>())
+    new InteractionService(
+        provider.GetRequiredService<DiscordSocketClient>(),
+        new InteractionServiceConfig { EnableAutocompleteHandlers = true })
 );
 
 // 메모리 캐시 사용 등록

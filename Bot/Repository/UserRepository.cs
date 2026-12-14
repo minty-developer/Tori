@@ -172,7 +172,15 @@ public class UserRepository(DatabaseService databaseService)
                     SELECT MAX(a.CheckInDate)
                     FROM Attendances a
                     WHERE a.UserId = u.UserId
-                ) AS LastCheckIn
+                ) AS LastCheckIn,
+
+                u.CreatedAt AS JoinedAt,
+
+                (
+                    SELECT COUNT(*)
+                    FROM Attendances attendanceCount
+                    WHERE attendanceCount.UserId = u.UserId
+                ) AS TotalCheckIns
 
             FROM Users u
             WHERE u.UserId = @UserId;
@@ -189,7 +197,9 @@ public class UserRepository(DatabaseService databaseService)
                     reader.GetOrdinal("LastCheckIn"))
                     ? null
                     : DateOnly.FromDateTime(
-                        reader.GetDateTime("LastCheckIn"))
+                        reader.GetDateTime("LastCheckIn")),
+                JoinedAt = reader.GetDateTime("JoinedAt"),
+                TotalCheckIns = reader.GetInt64("TotalCheckIns")
             },
             [
                 DatabaseService.CreateParameter("@UserId", userId)

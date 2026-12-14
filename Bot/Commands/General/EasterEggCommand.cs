@@ -1,4 +1,4 @@
-using Discord.Interactions;
+﻿using Discord.Interactions;
 
 public class EasterEggCommands(ILogger<EasterEggCommands> logger, Util util) : InteractionModuleBase<SocketInteractionContext>
 {
@@ -65,7 +65,7 @@ public class EasterEggCommands(ILogger<EasterEggCommands> logger, Util util) : I
         ]}
     };
 
-    [SlashCommand("친해지기", "나...나랑...?!")]
+    [SlashCommand("친해지기", "행동을 선택해 토리의 반응을 확인합니다.")]
     public async Task FriendAsync(
         [Summary(description: "행동을 선택해줘")] 
         [Choice("인사하기", "인사")] 
@@ -86,7 +86,7 @@ public class EasterEggCommands(ILogger<EasterEggCommands> logger, Util util) : I
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync("친해지기", ex, "토리가 아직 말을 못 들었습니다!\n*인터넷 연결이 끊겼거나 디스코드 서버에 문제가 있습니다!*\n*점검:*\n- 인터넷 연결\n- 관리자 DM", _logger);
+            await _util.RespondErrorAsync(Context, "친해지기", ex, "토리가 아직 말을 못 들었습니다!\n*인터넷 연결이 끊겼거나 디스코드 서버에 문제가 있습니다!*\n*점검:*\n- 인터넷 연결\n- 관리자 DM", _logger);
         }
     }
 }

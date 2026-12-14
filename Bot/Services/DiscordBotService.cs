@@ -53,25 +53,17 @@ public class DiscordBotService(
 
         await _interaction.AddModulesAsync(assembly, _services);
 
-        _logger.LogInformation("슬래시 커맨드 모듈이 로드되었습니다.");
-
         // Discord 로그인 및 연결
         await _client.LoginAsync(TokenType.Bot, token);
         await _client.StartAsync();
-
-        _logger.LogInformation("Discord 연결을 시작했습니다.");
     }
 
     // 봇 종료
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        _logger.LogInformation("봇을 종료합니다...");
-
         await _client.SetStatusAsync(UserStatus.Offline);
         await _client.LogoutAsync();
         await _client.StopAsync();
-
-        _logger.LogInformation("Discord 연결이 종료되었습니다.");
     }
 
     // Discord.Net 로그 처리
@@ -96,11 +88,6 @@ public class DiscordBotService(
     // Discord 연결 준비 완료
     private async Task ReadyAsync()
     {
-        _logger.LogInformation(
-            "{BotName} 봇이 준비되었습니다!",
-            _client.CurrentUser.Username
-        );
-
         // 활동 상태 설정
         await _client.SetActivityAsync(
             new Game("내가 돌아왔따~!", ActivityType.Playing)
@@ -139,12 +126,6 @@ public class DiscordBotService(
             await _interaction.RegisterCommandsToGuildAsync(guildId);
 
             _commandsRegistered = true;
-
-            _logger.LogInformation(
-                "길드 명령어 등록 완료: {GuildName} ({GuildId})",
-                guild.Name,
-                guildId
-            );
         }
         catch (Exception ex)
         {
@@ -185,13 +166,10 @@ public class DiscordBotService(
                     result.ErrorReason
                 );
 
-                if (!interaction.HasResponded)
-                {
-                    await interaction.RespondAsync(
-                        "명령어 처리 중 오류가 발생했어요!",
-                        ephemeral: true
-                    );
-                }
+                if (interaction is SocketAutocompleteInteraction autocomplete && !interaction.HasResponded)
+                    await autocomplete.RespondAsync(Array.Empty<AutocompleteResult>());
+                else if (!interaction.HasResponded)
+                    await RespondInteractionFailureAsync(interaction);
             }
         }
         catch (Exception ex)
@@ -203,13 +181,10 @@ public class DiscordBotService(
 
             try
             {
-                if (!interaction.HasResponded)
-                {
-                    await interaction.RespondAsync(
-                        "명령어 처리 중 오류가 발생했어요!",
-                        ephemeral: true
-                    );
-                }
+                if (interaction is SocketAutocompleteInteraction autocomplete && !interaction.HasResponded)
+                    await autocomplete.RespondAsync(Array.Empty<AutocompleteResult>());
+                else if (!interaction.HasResponded)
+                    await RespondInteractionFailureAsync(interaction);
             }
             catch (Exception responseException)
             {
@@ -219,5 +194,16 @@ public class DiscordBotService(
                 );
             }
         }
+    }
+
+    private static Task RespondInteractionFailureAsync(SocketInteraction interaction)
+    {
+        var embed = new EmbedBuilder()
+            .WithTitle("요청을 완료하지 못했어요")
+            .WithDescription("문제가 계속되면 `/도움`에서 사용법을 확인하거나 관리자에게 알려 주세요.")
+            .WithColor(Color.Red)
+            .Build();
+
+        return interaction.RespondAsync(embed: embed, ephemeral: true);
     }
 }

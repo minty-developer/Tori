@@ -1,4 +1,5 @@
-using Discord.Interactions;
+﻿using Discord.Interactions;
+using Discord;
 using Discord.WebSocket;
 
 [Group("공지", "서버 공지를 관리합니다.")]
@@ -10,18 +11,24 @@ public class AnnounceCommands(
     private readonly ILogger<AnnounceCommands> _logger = logger;
     private readonly Util _util = util;
 
-    [SlashCommand("작성", "모달 팝업 창을 띄워 편하게 서버 공지를 작성합니다.")]
+    [SlashCommand("작성", "양식을 입력해 공지 채널에 서버 공지를 게시합니다.")]
     public async Task AnnounceModalCommand()
     {
         try
         {
+            if (Context.User is not IGuildUser { GuildPermissions.Administrator: true })
+            {
+                await RespondAsync("서버 관리자만 공지를 작성할 수 있어요.", ephemeral: true);
+                return;
+            }
+
             _logger.LogInformation("{User}님이 '공지' 명령어로 공지-봇 채널에 공지 모달을 요청했습니다.", Context.User.Username);
 
             await Context.Interaction.RespondWithModalAsync<AnnounceModal>("announce_modal");
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync("공지 모달", ex, "공지 모달을 켜는 과정에서 에러가 났습니다.", _logger);
+            await _util.RespondErrorAsync(Context, "공지 모달", ex, "공지 모달을 켜는 과정에서 에러가 났습니다.", _logger);
         }
     }
 
@@ -33,6 +40,12 @@ public class AnnounceCommands(
     {
         try
         {
+            if (Context.User is not IGuildUser { GuildPermissions.Administrator: true })
+            {
+                await RespondAsync("서버 관리자만 공지를 게시할 수 있어요.", ephemeral: true);
+                return;
+            }
+
             await DeferAsync(ephemeral: true);
 
             ulong channelId = 1529006865260740729UL;
@@ -90,7 +103,9 @@ public class AnnounceCommands(
         catch (Exception ex)
         {
             _logger.LogError(ex, "공지 모달 제출 처리 중 오류 발생");
-            await FollowupAsync($"공지 전송 중 오류가 발생했어!\n`{ex.Message}`", ephemeral: true);
+            await FollowupAsync(
+                "공지 전송을 완료하지 못했어요. 토리의 채널 접근 권한을 확인한 뒤 다시 시도해 주세요.",
+                ephemeral: true);
         }
     }
 }

@@ -12,42 +12,47 @@ public class TitleCommands(
     private readonly Util _util = util;
 
     // 상점
-    [SlashCommand("상점", "골라골라 맘껏 골라~")]
+    [SlashCommand("상점", "칭호 이름과 가격을 살펴봅니다.")]
     public async Task ShowShopAsync()
     {
         try
         {
             await DeferAsync();
 
-            var titles = await _repo.GetShopTitlesAsync();
+            var titles = await _repo.GetShopTitlesAsync(Context.User.Id);
 
             if (titles.Count == 0)
             {
-                await FollowupAsync("우리 재고 없어!");
+                await FollowupAsync("현재 판매 중인 칭호가 없어요. 나중에 다시 확인해 주세요.");
                 return;
             }
 
             var embed = new EmbedBuilder()
                 .WithTitle("🛍️ [토리의 칭호 상점]")
                 .WithDescription(
-                    "모은 포인트로 멋진 칭호를 구매해봐!\n" +
-                    "구매는 `/칭호구매 <칭호 코드>`로 할 수 있어.")
-                .WithColor(Color.Gold);
+                    "포인트로 칭호를 모아 프로필을 꾸며 보세요.\n" +
+                    "구매·장착 시 코드 대신 칭호 이름을 자동완성에서 선택하면 돼요.")
+                .WithColor(new Color(129, 83, 220));
 
-            foreach (var title in titles)
+            foreach (var title in titles.Take(25))
             {
                 embed.AddField(
-                    $"{title.Name} (코드: `{title.Code}`)",
-                    $"설명: {title.Description}\n" +
-                    $"가격: **{title.Price:N0} P**",
+                    title.Name,
+                    $"{(string.IsNullOrWhiteSpace(title.Description) ? "설명 준비 중" : title.Description)}\n" +
+                    (title.IsOwned
+                        ? "✅ 이미 보유 중"
+                        : $"가격  **{title.Price:N0} P**"),
                     false);
             }
+
+            if (titles.Count > 25)
+                embed.WithFooter("처음 25개만 표시했어요. `/칭호구매`에서 이름을 검색할 수 있어요.");
 
             await FollowupAsync(embed: embed.Build());
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync(
+            await _util.RespondErrorAsync(Context,
                 "상점",
                 ex,
                 "상점 데이터를 불러오지 못했습니다.\n" +
@@ -57,9 +62,10 @@ public class TitleCommands(
     }
 
     // 칭호 구매
-    [SlashCommand("칭호구매", "드디어... 손에 넣다니...!")]
+    [SlashCommand("칭호구매", "이름을 검색해 칭호를 포인트로 구매합니다.")]
     public async Task BuyTitleAsync(
-        [Summary(description: "상점에 적힌 칭호 코드 (예: MorningBird)")]
+        [Summary(name: "칭호", description: "이름을 입력하고 자동완성 목록에서 선택하세요")]
+        [Autocomplete(typeof(ShopTitleAutocompleteHandler))]
         string titleCode)
     {
         try
@@ -84,9 +90,9 @@ public class TitleCommands(
             {
                 case PurchaseStatus.Success:
                     await FollowupAsync(
-                        $"🎉 축하해! **{title.Name}** 칭호를 구매했어!\n" +
-                        $"잔여 포인트: **{result.RemainingPoints:N0} P**\n" +
-                        $"장착은 `/칭호장착 {titleCode}`로 해봐!",
+                        $"✅ **{title.Name}** 칭호를 구매했어요.\n" +
+                        $"남은 포인트: **{result.RemainingPoints:N0} P**\n" +
+                        "장착하려면 `/칭호장착`을 실행하고 목록에서 이름을 선택하세요.",
                         ephemeral: true);
 
                     _logger.LogInformation(
@@ -98,40 +104,39 @@ public class TitleCommands(
 
                 case PurchaseStatus.UserNotFound:
                     await FollowupAsync(
-                        "아직 가입(출석체크)을 안 해서 포인트가 없어! `/출첵`부터 해봐!",
+                        "포인트 계정이 아직 없어요. 먼저 `/출첵`을 해 주세요.",
                         ephemeral: true);
                     break;
 
                 case PurchaseStatus.TitleNotFound:
                     await FollowupAsync(
-                        "그런 칭호는 상점에 없는데?",
+                        "칭호를 찾을 수 없어요. `/상점`에서 판매 목록을 확인해 주세요.",
                         ephemeral: true);
                     break;
 
                 case PurchaseStatus.AlreadyOwned:
                     await FollowupAsync(
-                        "너 그거 이미 가지고 있잖아!",
+                        "이미 보유 중인 칭호예요. `/프로필`에서 현재 칭호를 확인할 수 있어요.",
                         ephemeral: true);
                     break;
 
                 case PurchaseStatus.InsufficientPoints:
                     await FollowupAsync(
-                        $"포인트가 부족해!\n" +
-                        $"현재: **{result.RemainingPoints:N0} P** / " +
-                        $"필요: **{title.Price:N0} P**",
+                        $"포인트가 부족해요. 현재 **{result.RemainingPoints:N0} P**, " +
+                        $"필요 포인트는 **{title.Price:N0} P**예요. `/출첵`으로 포인트를 모아 보세요.",
                         ephemeral: true);
                     break;
 
                 case PurchaseStatus.NotForSale:
                     await FollowupAsync(
-                        "이 칭호는 돈 주고 살 수 있는 게 아니야!",
+                        "이 칭호는 상점에서 구매할 수 없어요.",
                         ephemeral: true);
                     break;
             }
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync(
+            await _util.RespondErrorAsync(Context,
                 "칭호구매",
                 ex,
                 "상점이 어쩔 수 없이 잠시 쉬는 중입니다!\n" +
@@ -142,9 +147,10 @@ public class TitleCommands(
     }
 
     // 칭호 장착
-    [SlashCommand("칭호장착", "반짝 반짝!")]
+    [SlashCommand("칭호장착", "보유한 칭호를 이름으로 검색해 장착합니다.")]
     public async Task EquipTitleAsync(
-        [Summary(description: "장착할 칭호 코드 (예: MorningBird)")]
+        [Summary(name: "칭호", description: "보유한 칭호 이름을 자동완성에서 선택하세요")]
+        [Autocomplete(typeof(OwnedTitleAutocompleteHandler))]
         string titleCode)
     {
         try
@@ -156,7 +162,7 @@ public class TitleCommands(
             if (title is null)
             {
                 await FollowupAsync(
-                    "그런 칭호는 존재하지 않아!",
+                    "칭호를 찾을 수 없어요. 자동완성에서 선택하거나 `/상점`에서 판매 목록을 확인해 주세요.",
                     ephemeral: true);
                 return;
             }
@@ -168,7 +174,7 @@ public class TitleCommands(
             if (!success)
             {
                 await FollowupAsync(
-                    "너 그 칭호 안 가지고 있는데... 도둑질은 나쁜 거야!",
+                    "해당 칭호를 보유하고 있지 않아요. `/상점`에서 칭호를 구매한 뒤 다시 선택해 주세요.",
                     ephemeral: true);
                 return;
             }
@@ -185,7 +191,7 @@ public class TitleCommands(
         }
         catch (Exception ex)
         {
-            await _util.RespondErrorAsync(
+            await _util.RespondErrorAsync(Context,
                 "칭호장착",
                 ex,
                 "칭호에 적응하지 못했습니다!\n" +

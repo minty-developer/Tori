@@ -9,7 +9,7 @@ public class BirthdayBackgroundService : BackgroundService
     private readonly ILogger<BirthdayBackgroundService> _logger;
     private const string BirthdayDataPath = "Birthday.json";
 
-    // 알림을 띄울 디스코드 채널 ID (여기에 공지를 보낼 채널 ID 숫자를 넣으세요!)
+    // 알림을 띄울 디스코드 채널 ID
     private const ulong TargetChannelId = 1479322191148613686;
 
     public BirthdayBackgroundService(DiscordSocketClient client, ILogger<BirthdayBackgroundService> logger)
@@ -26,15 +26,13 @@ public class BirthdayBackgroundService : BackgroundService
             await Task.Delay(1000, stoppingToken);
         }
 
-        _logger.LogInformation("생일 알림 백그라운드 서비스가 시작되었습니다!");
-
         while (!stoppingToken.IsCancellationRequested)
         {
             // 현재 한국 시간(KST) 기준 계산
             TimeZoneInfo kstZone = TimeZoneInfo.FindSystemTimeZoneById("Korea Standard Time");
             DateTime nowKst = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, kstZone);
 
-            // 예시: 매일 아침 9시 0분에 공지 날리고 싶을 때!
+            // 아침 9시 00분
             if (nowKst.Hour == 9 && nowKst.Minute == 0)
             {
                 await CheckAndSendBirthdayAsync(nowKst);
